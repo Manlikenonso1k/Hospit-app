@@ -4,19 +4,20 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useMe } from '@/api/hooks';
 import { useAuthStore } from '@/store/authStore';
 import { usePushRegistration } from '@/lib/push';
-import { homeForRoles } from '@/lib/roles';
+import { canViewBookings, homeForRoles } from '@/lib/roles';
 import { Loading } from '@/components/ui';
 import { colors, fonts } from '@/theme';
 
-type TabName = 'board' | 'order' | 'kitchen' | 'revenue' | 'hosts' | 'account' | 'menu' | 'myorders' | 'staff' | 'tables';
+type TabName = 'board' | 'order' | 'kitchen' | 'revenue' | 'hosts' | 'account' | 'menu' | 'myorders' | 'staff' | 'tables' | 'bookings' | 'stays';
 
 /** Which tabs each home surfaces. Manager matches spec J's five-tab bar. */
 const TABS_BY_HOME: Record<string, TabName[]> = {
-  manager: ['board', 'order', 'kitchen', 'revenue', 'account'],
+  manager: ['board', 'bookings', 'kitchen', 'revenue', 'account'],
   waitress: ['myorders', 'order', 'account'],
   chef: ['kitchen', 'account'],
-  ceo: ['board', 'revenue', 'account'],
-  host: ['hosts', 'account'],
+  ceo: ['board', 'bookings', 'revenue', 'account'],
+  // The host's job IS space bookings, so they land straight on them.
+  host: ['bookings', 'stays', 'account'],
 };
 
 // Spec J glyphs. 'skillet' is not a MaterialIcons name → substituted with
@@ -32,6 +33,8 @@ const ICONS: Record<TabName, keyof typeof MaterialIcons.glyphMap> = {
   myorders: 'receipt-long',
   staff: 'people',
   tables: 'deck',
+  bookings: 'event-note',
+  stays: 'meeting-room',
 };
 
 const LABELS: Record<TabName, string> = {
@@ -45,6 +48,8 @@ const LABELS: Record<TabName, string> = {
   myorders: 'My Orders',
   staff: 'Staff',
   tables: 'Tables',
+  bookings: 'Bookings',
+  stays: 'Rooms',
 };
 
 export default function AppLayout() {
@@ -68,7 +73,15 @@ export default function AppLayout() {
   const home = homeForRoles(me.data.user.roles);
   const visible = new Set(TABS_BY_HOME[home] ?? ['account']);
   // 'menu' is a navigable route (manager menu management), never a tab.
-  const allTabs: TabName[] = ['board', 'order', 'kitchen', 'revenue', 'hosts', 'account', 'menu', 'myorders', 'staff', 'tables'];
+  const allTabs: TabName[] = ['board', 'order', 'kitchen', 'revenue', 'hosts', 'account', 'menu', 'myorders', 'staff', 'tables', 'bookings', 'stays'];
+
+  // Booking tabs are hidden from any role the API would refuse, so nobody
+  // is shown a tab that can only produce a 403. The server is still the
+  // control — this just keeps the UI honest.
+  if (!canViewBookings(me.data.user.roles)) {
+    visible.delete('bookings');
+    visible.delete('stays');
+  }
 
   return (
     <Tabs

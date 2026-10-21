@@ -1,6 +1,18 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './client';
-import type { Collection, Me, Meal, Order, OrderStatus, RevenueDashboard, RevenuePeriod } from './types';
+import type {
+  BookingCalendar,
+  BookingDetail,
+  BookingKind,
+  Collection,
+  InventoryUnit,
+  Me,
+  Meal,
+  Order,
+  OrderStatus,
+  RevenueDashboard,
+  RevenuePeriod,
+} from './types';
 
 /** Polling cadences from the brief — server owns time; polling drives the view. */
 export const POLL = {
@@ -324,5 +336,59 @@ export function useRegisterDevice() {
   return useMutation({
     mutationFn: (input: { expo_token: string; platform?: 'ios' | 'android' }) =>
       apiFetch<{ message: string }>('/device-tokens', { method: 'POST', body: input }),
+  });
+}
+
+/*
+|------------------------------------------------------------------------------
+| Booking visibility (read-only) — CEO, Manager, Host
+|------------------------------------------------------------------------------
+*/
+
+/** from/to are REQUIRED by the API and the window is capped at 92 days. */
+export function useBookingCalendar(params: {
+  from: string;
+  to: string;
+  type?: 'rooms' | 'spaces' | 'all';
+  enabled?: boolean;
+}) {
+  const { from, to, type = 'all', enabled = true } = params;
+
+  return useQuery({
+    queryKey: ['bookings', 'calendar', from, to, type],
+    queryFn: () =>
+      apiFetch<BookingCalendar>(
+        `/bookings/calendar?from=${from}&to=${to}&type=${type}&per_page=200`,
+      ),
+    enabled,
+    // Bookings change on human timescales, not kitchen ones, so this polls far
+    // less often than the order board.
+    refetchInterval: POLL.ceoDashboard,
+    // Keeps the previous month on screen while the next one loads, so paging
+    // through the calendar does not flash an empty state.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useBookingDetail(kind: BookingKind | null, id: number | null) {
+  return useQuery({
+    queryKey: ['bookings', 'detail', kind, id],
+    queryFn: () =>
+      apiFetch<{ data: BookingDetail }>(
+        `/bookings/${kind === 'room' ? 'rooms' : 'spaces'}/${id}`,
+      ),
+    enabled: !!kind && !!id,
+  });
+}
+
+/** Rooms or spaces catalogue. Pass a window to get availability with it. */
+export function useInventory(kind: BookingKind, window?: { from: string; to: string }) {
+  const path = kind === 'room' ? '/inventory/rooms' : '/inventory/spaces';
+  const qs = window ? `?from=${window.from}&to=${window.to}` : '';
+
+  return useQuery({
+    queryKey: ['inventory', kind, window?.from ?? '', window?.to ?? ''],
+    queryFn: () => apiFetch<{ data: InventoryUnit[] }>(`${path}${qs}`),
+    staleTime: 5 * 60_000,
   });
 }

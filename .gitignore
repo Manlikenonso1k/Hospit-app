@@ -47,3 +47,6 @@ waitress_take_an_order/
 # EAS builds lock-free via npm install (EAS_BUILD_SKIP_LOCKFILE_CHECK=1) with
 # reanimated/worklets pinned in package.json for deterministic resolution.
 package-lock.json
+
+# Graph output is a build artifact, not source.
+graphify-out/

@@ -122,3 +122,75 @@ export type RevenueDashboard = {
     waitresses: DelayEntry[];
   };
 };
+
+/*
+|------------------------------------------------------------------------------
+| Booking visibility (read-only)
+|------------------------------------------------------------------------------
+| Mirrors the website's calendar widgets. The server decides which statuses are
+| visible and derives every amount, so these types stay dumb on purpose — the
+| app must not recompute a price or re-derive a status colour.
+*/
+
+export type BookingKind = 'room' | 'space';
+
+/** Statuses the server returns. Only pending and confirmed reach the app. */
+export type BookingStatus = 'pending' | 'confirmed';
+
+export type BookingEvent = {
+  id: number;
+  type: BookingKind;
+  reference: string;
+  guest_name: string | null;
+  unit_name: string | null;
+  check_in: string | null;
+  check_out: string | null;
+  status: BookingStatus;
+  payment_status: string | null;
+  amount: number;
+  /** Spaces only: "Free" for a complimentary space rather than 0.00. */
+  amount_label?: string;
+  receipt_url: string | null;
+  receipt_label?: string;
+  source: string;
+};
+
+export type BookingDetail = BookingEvent & {
+  guest_email: string | null;
+  guest_phone: string | null;
+  rejection_reason: string | null;
+  payment_reference: string | null;
+  room?: { id: number; name: string | null; category: string | null; image_url: string | null } | null;
+  space?: { id: number; name: string | null; category: string | null; image_url: string | null } | null;
+};
+
+export type BookingCalendar = {
+  data: BookingEvent[];
+  meta: {
+    total: number;
+    per_page: number;
+    current_page: number;
+    last_page: number;
+    from: string;
+    to: string;
+    type: 'rooms' | 'spaces' | 'all';
+  };
+};
+
+/** A room or space in the catalogue, with images already resolved to full URLs. */
+export type InventoryUnit = {
+  id: number;
+  type: BookingKind;
+  name: string | null;
+  category: string | null;
+  description?: string | null;
+  capacity?: number | null;
+  price: number;
+  price_label: string;
+  price_unit: string | null;
+  is_complimentary?: boolean;
+  is_free?: boolean;
+  image_url: string | null;
+  gallery_urls: string[];
+  is_available: boolean;
+};

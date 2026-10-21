@@ -22,7 +22,7 @@ export const HOME_ROUTE: Record<HomeKind, string> = {
   ceo: '/(app)/revenue',
   waitress: '/(app)/order',
   chef: '/(app)/kitchen',
-  host: '/(app)/hosts',
+  host: '/(app)/bookings',
 };
 
 /** The full catalogue a business can enable, for the onboarding/setup screen. */
@@ -41,4 +41,26 @@ export function departmentLabel(dept: Department | string): string {
     front_desk: 'Front Desk',
   };
   return map[dept] ?? dept;
+}
+
+/**
+ * Roles the API lets read bookings. MUST match the hospi.role list on
+ * /api/bookings/* in routes/api.php — if the app shows the tab to a role the
+ * server refuses, the user just gets a 403 they cannot act on.
+ *
+ * Note Front Desk is absent. homeForRoles() lumps it in with 'host', but the
+ * brief gives booking visibility to CEO, Manager and Host only, and the server
+ * agrees.
+ */
+export const BOOKING_VIEWER_ROLES = [
+  'CEO',
+  'Manager',
+  'Super Admin',
+  'Admin',
+  'Space Host',
+  'Host',
+] as const;
+
+export function canViewBookings(roles: string[]): boolean {
+  return roles.some((role) => (BOOKING_VIEWER_ROLES as readonly string[]).includes(role));
 }
