@@ -1,0 +1,127 @@
+# Codemagic builds (free tier: 500 macOS build minutes / month).
+# Used instead of GitHub Actions while the GitHub account has a billing lock.
+#
+#   ios-unsigned-ipa → app.ipa   unsigned; install with Sideloadly + a free Apple ID
+#   mac-dmg          → .dmg      Electron shell around the Expo web build
+#
+# Setup: codemagic.io → sign in with GitHub → Add application → pick this repo →
+# "codemagic.yaml" → Start new build → choose a workflow. Download the files from
+# the build's Artifacts tab.
+#
+# Optional: to have the files attached to a GitHub Release automatically, add an
+# environment-variable group named "github" with GITHUB_TOKEN (a GitHub token with
+# repo/contents write) and start the build from a git tag (e.g. v1.0.0).
+
+definitions:
+  install_js: &install_js
+    name: Install JS dependencies
+    script: |
+      if [ -f yarn.lock ]; then yarn install --frozen-lockfile
+      elif [ -f package-lock.json ]; then npm ci
+      else npm install --no-audit --no-fund; fi
+  publish_release: &publish_release
+    name: Attach files to GitHub Release (tag builds only)
+    script: |
+      if [ -z "$CM_TAG" ] || [ -z "$GITHUB_TOKEN" ]; then
+        echo "Not a tag build or no GITHUB_TOKEN; skipping GitHub Release upload."; exit 0
+      fi
+      gh release view "$CM_TAG" >/dev/null 2>&1 || gh release create "$CM_TAG" --title "Hospi Sales $CM_TAG" --notes "Built by Codemagic"
+      gh release upload "$CM_TAG" $RELEASE_FILES --clobber
+
+workflows:
+  ios-unsigned-ipa:
+    name: iOS unsigned .ipa (Sideloadly)
+    instance_type: mac_mini_m2
+    max_build_duration: 90
+    environment:
+      groups:
+        - github # optional, see header
+      node: 22
+      xcode: latest
+      cocoapods: default
+      vars:
+        APP_VARIANT: production
+        EXPO_NO_TELEMETRY: "1"
+        RELEASE_FILES: app.ipa
+    triggering:
+      events: [tag]
+    scripts:
+      - *install_js
+      - name: Inspect Expo config
+        script: |
+          npx expo config --type public --json > expo-config.json
+          node -p "const c=require('./expo-config.json'); 'App: '+c.name+' '+c.version+' ('+(c.ios&&c.ios.bundleIdentifier)+')'"
+      - name: Generate native iOS project
+        script: npx expo prebuild --platform ios --clean --no-install
+      - name: pod install
+        script: cd ios && pod install
+      - name: Build unsigned .xcarchive
+        script: |
+          set -eo pipefail
+          cd ios
+          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" ! -name "Pods.xcworkspace" | head -n 1 | sed 's|^\./||')
+          [ -n "$WORKSPACE" ] || { echo "No .xcworkspace found"; ls -la; exit 1; }
+          BASE="${WORKSPACE%.xcworkspace}"
+          xcodebuild -list -json -workspace "$WORKSPACE" > ../xcode-list.json
+          SCHEME=$(node -e '
+            const base = process.argv[1];
+            const s = (require("../xcode-list.json").workspace || {}).schemes || [];
+            console.log(s.find(x => x === base) || s.find(x => !/^(Pods|React|Expo|RCT|hermes|Yoga)/i.test(x)) || s[0] || "");
+          ' "$BASE")
+          [ -n "$SCHEME" ] || { echo "No scheme found"; cat ../xcode-list.json; exit 1; }
+          echo "Workspace: $WORKSPACE  Scheme: $SCHEME"
+          xcodebuild archive \
+            -workspace "$WORKSPACE" \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$CM_BUILD_DIR/build/App.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | xcpretty
+      - name: Package app.ipa
+        script: |
+          set -e
+          APP=$(find "$CM_BUILD_DIR/build/App.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          [ -n "$APP" ] || { echo "No .app inside the archive"; exit 1; }
+          rm -rf build-ipa && mkdir -p build-ipa/Payload
+          cp -R "$APP" build-ipa/Payload/
+          (cd build-ipa && zip -qry ../app.ipa Payload)
+          ls -lh app.ipa
+      - *publish_release
+    artifacts:
+      - app.ipa
+
+  mac-dmg:
+    name: macOS .dmg (desktop)
+    instance_type: mac_mini_m2
+    max_build_duration: 45
+    environment:
+      groups:
+        - github # optional, see header
+      node: 22
+      vars:
+        APP_VARIANT: production
+        EXPO_NO_TELEMETRY: "1"
+        CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        RELEASE_FILES: desktop/release/*.dmg
+    triggering:
+      events: [tag]
+    scripts:
+      - *install_js
+      - name: Export Expo web build
+        script: npx expo export --platform web --output-dir dist
+      - name: Package .dmg with electron-builder
+        script: |
+          set -e
+          rm -rf desktop/web && cp -R dist desktop/web
+          cp assets/icon.png desktop/icon.png
+          VERSION=$(node -p "require('./package.json').version")
+          cd desktop
+          npm install --no-audit --no-fund
+          npm pkg set version="$VERSION"
+          npm run dist:mac
+      - *publish_release
+    artifacts:
+      - desktop/release/*.dmg
