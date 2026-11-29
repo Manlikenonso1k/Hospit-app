@@ -1,0 +1,49 @@
+{
+  "name": "hospi-sales-desktop",
+  "productName": "Hospi Sales",
+  "version": "1.0.0",
+  "description": "Desktop shell for the Hospi Sales Expo web build",
+  "author": "Iceland Beach",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never"
+  },
+  "devDependencies": {
+    "electron": "37.2.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.icelandbeach.hospisales.desktop",
+    "productName": "Hospi Sales",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.js",
+      "web/**/*"
+    ],
+    "win": {
+      "target": [
+        { "target": "nsis", "arch": ["x64"] }
+      ],
+      "icon": "icon.png",
+      "artifactName": "HospiSales-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true
+    },
+    "mac": {
+      "target": [
+        { "target": "dmg", "arch": ["universal"] }
+      ],
+      "icon": "icon.png",
+      "category": "public.app-category.business",
+      "identity": null,
+      "artifactName": "HospiSales-${version}.${ext}"
+    }
+  }
+}

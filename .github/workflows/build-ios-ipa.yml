@@ -1,0 +1,308 @@
+# Builds Hospi Sales for every platform and publishes a GitHub Release:
+#
+#   ios      → app.ipa            unsigned; sign + install with Sideloadly and a free Apple ID
+#   android  → .apk               release build, signed with the debug keystore (sideload only, not Play Store)
+#   windows  → .exe installer     Electron shell around the Expo web build
+#   macos    → .dmg               Electron shell around the Expo web build (unsigned)
+#
+# No EAS and no paid Apple Developer account are needed.
+name: Build iOS IPA (+ APK, EXE, DMG release)
+
+on:
+  workflow_dispatch:
+    inputs:
+      variant:
+        description: "APP_VARIANT baked into the build (see app.config.ts)"
+        type: choice
+        options: [production, staging, development]
+        default: production
+      create_release:
+        description: "Publish the files as a GitHub Release"
+        type: boolean
+        default: true
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**.md"
+
+permissions:
+  contents: write # needed by the release job to create the tag + release
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  APP_VARIANT: ${{ inputs.variant || 'production' }}
+  NODE_VERSION: "22"
+  EXPO_NO_TELEMETRY: "1"
+  CI: "1"
+
+jobs:
+  # ---------------------------------------------------------------- iOS (.ipa)
+  ios:
+    name: iOS unsigned .ipa
+    runs-on: macos-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install JS dependencies (matches the lockfile, if any)
+        run: |
+          if [ -f yarn.lock ]; then
+            corepack enable && yarn install --frozen-lockfile
+          elif [ -f package-lock.json ]; then
+            npm ci
+          else
+            # package-lock.json is gitignored in this repo, so fall back to npm install.
+            npm install --no-audit --no-fund
+          fi
+
+      - name: Inspect Expo config
+        id: expo
+        run: |
+          npx expo config --type public --json > expo-config.json
+          NAME=$(node -p "require('./expo-config.json').name")
+          VERSION=$(node -p "require('./expo-config.json').version")
+          BUNDLE=$(node -p "require('./expo-config.json').ios?.bundleIdentifier ?? ''")
+          echo "App name:  $NAME"
+          echo "Version:   $VERSION"
+          echo "Bundle id: $BUNDLE"
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Generate native iOS project
+        run: npx expo prebuild --platform ios --clean --no-install
+
+      - name: pod install
+        working-directory: ios
+        run: pod install
+
+      - name: Detect workspace and scheme
+        id: xcode
+        working-directory: ios
+        run: |
+          # The workspace name comes from the Expo `name` (sanitised), so look it
+          # up instead of hardcoding it.
+          WORKSPACE=$(find . -maxdepth 1 -name "*.xcworkspace" ! -name "Pods.xcworkspace" | head -n 1 | sed 's|^\./||')
+          if [ -z "$WORKSPACE" ]; then
+            echo "::error::No .xcworkspace found in ios/ after prebuild + pod install"; ls -la; exit 1
+          fi
+          BASE="${WORKSPACE%.xcworkspace}"
+
+          xcodebuild -list -json -workspace "$WORKSPACE" > ../xcode-list.json
+          SCHEME=$(node -e '
+            const base = process.argv[1];
+            const schemes = (require("../xcode-list.json").workspace?.schemes) || [];
+            const pick = schemes.find(s => s === base)
+              || schemes.find(s => !/^Pods|^React|^Expo|^RCT|^hermes|^Yoga|^glog|^fmt|^boost|^Folly|^Socket/i.test(s))
+              || schemes[0] || "";
+            console.log(pick);
+          ' "$BASE")
+          if [ -z "$SCHEME" ]; then
+            echo "::error::Could not determine an Xcode scheme"; cat ../xcode-list.json; exit 1
+          fi
+
+          echo "Workspace: $WORKSPACE"
+          echo "Scheme:    $SCHEME"
+          echo "workspace=$WORKSPACE" >> "$GITHUB_OUTPUT"
+          echo "scheme=$SCHEME" >> "$GITHUB_OUTPUT"
+
+      - name: Build unsigned .xcarchive
+        working-directory: ios
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -workspace "${{ steps.xcode.outputs.workspace }}" \
+            -scheme "${{ steps.xcode.outputs.scheme }}" \
+            -configuration Release \
+            -destination "generic/platform=iOS" \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO \
+            | tee "$RUNNER_TEMP/xcodebuild.log" | grep -E "error:|warning: .*deprecated|\*\* ARCHIVE" || true
+          # grep can swallow xcodebuild's exit status, so check the result explicitly.
+          if ! grep -q "ARCHIVE SUCCEEDED" "$RUNNER_TEMP/xcodebuild.log"; then
+            tail -n 200 "$RUNNER_TEMP/xcodebuild.log"; exit 1
+          fi
+
+      - name: Package app.ipa
+        run: |
+          APP=$(find "$RUNNER_TEMP/App.xcarchive/Products/Applications" -maxdepth 1 -name "*.app" | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "::error::No .app inside the archive"; exit 1
+          fi
+          echo "Packaging $APP"
+          rm -rf build-ipa && mkdir -p build-ipa/Payload
+          cp -R "$APP" build-ipa/Payload/
+          (cd build-ipa && zip -qry ../app.ipa Payload)
+          ls -lh app.ipa
+
+      - name: Upload app.ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-ipa
+          path: app.ipa
+          if-no-files-found: error
+
+      - name: Upload xcodebuild log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+
+  # ----------------------------------------------------------- Android (.apk)
+  android:
+    name: Android .apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Install JS dependencies
+        run: |
+          if [ -f yarn.lock ]; then corepack enable && yarn install --frozen-lockfile
+          elif [ -f package-lock.json ]; then npm ci
+          else npm install --no-audit --no-fund; fi
+
+      - name: Generate native Android project
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease --no-daemon
+
+      - name: Collect APK
+        run: |
+          APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          cp "$APK" HospiSales.apk
+          ls -lh HospiSales.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-apk
+          path: HospiSales.apk
+          if-no-files-found: error
+
+  # ------------------------------------------------- Desktop (.exe and .dmg)
+  desktop:
+    name: Desktop ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: .exe
+            script: dist:win
+            artifact: app-exe
+            pattern: "desktop/release/*.exe"
+          - os: macos-latest
+            label: .dmg
+            script: dist:mac
+            artifact: app-dmg
+            pattern: "desktop/release/*.dmg"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install JS dependencies
+        run: |
+          if [ -f yarn.lock ]; then corepack enable && yarn install --frozen-lockfile
+          elif [ -f package-lock.json ]; then npm ci
+          else npm install --no-audit --no-fund; fi
+
+      - name: Export Expo web build
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Prepare desktop shell
+        run: |
+          rm -rf desktop/web && cp -R dist desktop/web
+          cp assets/icon.png desktop/icon.png
+          VERSION=$(node -p "require('./package.json').version")
+          cd desktop
+          npm install --no-audit --no-fund
+          npm pkg set version="$VERSION"
+
+      - name: Package with electron-builder
+        working-directory: desktop
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false" # no code-signing certificate; build unsigned
+        run: npm run ${{ matrix.script }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.pattern }}
+          if-no-files-found: error
+
+  # ------------------------------------------------------- GitHub Release
+  release:
+    name: Publish GitHub Release
+    needs: [ios, android, desktop]
+    # Publish whatever built, even if one platform failed.
+    if: ${{ !cancelled() && (github.event_name == 'push' || inputs.create_release) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: app-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Work out tag
+        id: meta
+        run: |
+          ls -lh artifacts || true
+          if [ -z "$(ls -A artifacts 2>/dev/null)" ]; then
+            echo "::error::No artifacts were built"; exit 1
+          fi
+          VERSION=$(node -p "require('./package.json').version")
+          echo "tag=v${VERSION}-build.${GITHUB_RUN_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "name=Hospi Sales v${VERSION} (build ${GITHUB_RUN_NUMBER})" >> "$GITHUB_OUTPUT"
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.name }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ env.APP_VARIANT != 'production' }}
+          files: artifacts/*
+          fail_on_unmatched_files: false
+          body: |
+            Variant: `${{ env.APP_VARIANT }}` · Commit: ${{ github.sha }}
+
+            | File | Platform | How to install |
+            |---|---|---|
+            | `app.ipa` | iPhone / iPad | Unsigned. Open it in **Sideloadly**, sign in with your Apple ID, install. With a free Apple ID it expires after 7 days; re-sideload to renew. Then trust the profile under Settings → General → VPN & Device Management. |
+            | `HospiSales.apk` | Android | Allow "install unknown apps" and open the file. |
+            | `HospiSales-Setup-*.exe` | Windows | Unsigned installer; on the SmartScreen prompt choose *More info → Run anyway*. |
+            | `HospiSales-*.dmg` | macOS (Intel + Apple Silicon) | Unsigned; right-click the app → *Open* the first time. |

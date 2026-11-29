@@ -50,3 +50,9 @@ package-lock.json
 
 # Graph output is a build artifact, not source.
 graphify-out/
+
+# Desktop (Electron) build output — produced in CI
+desktop/node_modules/
+desktop/web/
+desktop/release/
+desktop/icon.png
