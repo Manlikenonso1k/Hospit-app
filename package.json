@@ -48,48 +48,5 @@
     "electron": "45.6.0",
     "electron-builder": "26.18.0"
   },
-  "private": true,
-  "build": {
-    "appId": "com.icelandbeach.hospisales.desktop",
-    "productName": "Hospi Sales",
-    "directories": {
-      "output": "release"
-    },
-    "files": [
-      "desktop/**",
-      "dist/**",
-      "package.json"
-    ],
-    "extraMetadata": {
-      "main": "desktop/main.cjs"
-    },
-    "mac": {
-      "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "universal"
-          ]
-        }
-      ],
-      "identity": null,
-      "artifactName": "Hospi-Sales-${version}-macos-universal.${ext}"
-    },
-    "win": {
-      "target": [
-        {
-          "target": "nsis",
-          "arch": [
-            "x64"
-          ]
-        }
-      ],
-      "artifactName": "Hospi-Sales-${version}-windows-x64-Setup.${ext}"
-    },
-    "nsis": {
-      "oneClick": false,
-      "perMachine": false,
-      "allowToChangeInstallationDirectory": true
-    }
-  }
+  "private": true
 }

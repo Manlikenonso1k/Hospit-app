@@ -55,4 +55,4 @@ graphify-out/*
 !graphify-out/GRAPH_REPORT.md
 
 # Desktop installer output
-release/
+desktop/release/

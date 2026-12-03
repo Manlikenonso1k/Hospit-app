@@ -115,14 +115,20 @@ jobs:
       - name: Export Expo web app
         run: npx expo export --platform web --output-dir dist
 
+      - name: Prepare minimal Electron app
+        run: |
+          node desktop/set-version.cjs
+          mkdir -p desktop/dist
+          cp -R dist/. desktop/dist/
+
       - name: Build universal macOS DMG
-        run: npx electron-builder --mac dmg --universal --publish never
+        run: npx electron-builder --projectDir desktop --mac dmg --universal --publish never
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
         with:
           name: macos-dmg
-          path: release/*.dmg
+          path: desktop/release/*.dmg
           if-no-files-found: error
 
   desktop-windows:
@@ -148,14 +154,21 @@ jobs:
       - name: Export Expo web app
         run: npx expo export --platform web --output-dir dist
 
+      - name: Prepare minimal Electron app
+        shell: pwsh
+        run: |
+          node desktop/set-version.cjs
+          New-Item -ItemType Directory -Force -Path desktop\dist | Out-Null
+          Copy-Item -Path dist\* -Destination desktop\dist -Recurse -Force
+
       - name: Build Windows installer
-        run: npx electron-builder --win nsis --x64 --publish never
+        run: npx electron-builder --projectDir desktop --win nsis --x64 --publish never
 
       - name: Upload EXE artifact
         uses: actions/upload-artifact@v4
         with:
           name: windows-exe
-          path: release/*.exe
+          path: desktop/release/*.exe
           if-no-files-found: error
 
   publish-release:

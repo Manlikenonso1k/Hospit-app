@@ -3,7 +3,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 
-const webRoot = path.resolve(__dirname, '..', 'dist');
+const webRoot = path.resolve(__dirname, 'dist');
 const mimeTypes = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
