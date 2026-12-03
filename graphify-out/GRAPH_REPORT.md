@@ -1,7 +1,7 @@
 # Graph Report - Hospit-app  (2026-12-03)
 
 ## Corpus Check
-- 49 files · ~42,213 words
+- 49 files · ~42,249 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
@@ -66,12 +66,12 @@
   app/(app)/_layout.tsx → src/api/hooks.ts
 - `AppLayout()` --calls--> `Loading()`  [EXTRACTED]
   app/(app)/_layout.tsx → src/components/ui.tsx
-- `AccountScreen()` --calls--> `Button()`  [EXTRACTED]
-  app/(app)/account.tsx → src/components/ui.tsx
-- `DepartmentsCard()` --calls--> `Button()`  [EXTRACTED]
-  app/(app)/account.tsx → src/components/ui.tsx
-- `DepartmentsCard()` --calls--> `departmentLabel()`  [EXTRACTED]
-  app/(app)/account.tsx → src/lib/roles.ts
+- `Boot()` --calls--> `useMe()`  [EXTRACTED]
+  app/index.tsx → src/api/hooks.ts
+- `Boot()` --calls--> `Loading()`  [EXTRACTED]
+  app/index.tsx → src/components/ui.tsx
+- `Login()` --calls--> `Button()`  [EXTRACTED]
+  app/login.tsx → src/components/ui.tsx
 
 ## Import Cycles
 - None detected.

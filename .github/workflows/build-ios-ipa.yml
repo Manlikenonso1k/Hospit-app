@@ -47,7 +47,7 @@ jobs:
         run: pod install
         working-directory: ios
 
-      - name: Find generated workspace and scheme
+      - name: Find generated workspace and app scheme
         id: ios-target
         shell: bash
         run: |
@@ -58,11 +58,21 @@ jobs:
             exit 1
           fi
           schemes="$(xcodebuild -list -json -workspace "$workspace")"
-          scheme="$(printf '%s' "$schemes" | python3 -c 'import json,sys; d=json.load(sys.stdin); w=d.get("workspace", {}); p=d.get("project", {}); xs=w.get("schemes", []) or p.get("schemes", []); xs=[s for s in xs if not s.startswith("Pods-")]; print(xs[0] if xs else "")')"
+          scheme=""
+          while IFS= read -r candidate; do
+            [[ -z "$candidate" ]] && continue
+            [[ "$candidate" == Pods-* ]] && continue
+            settings="$(xcodebuild -showBuildSettings -workspace "$workspace" -scheme "$candidate" -configuration Release 2>/dev/null || true)"
+            if grep -q 'PRODUCT_TYPE = com.apple.product-type.application' <<< "$settings"; then
+              scheme="$candidate"
+              break
+            fi
+          done < <(printf '%s' "$schemes" | python3 -c 'import json,sys; d=json.load(sys.stdin); w=d.get("workspace", {}); p=d.get("project", {}); xs=w.get("schemes", []) or p.get("schemes", []); print(*xs, sep=chr(10))')
           if [[ -z "$scheme" ]]; then
-            echo "No app scheme found in $workspace." >&2
+            echo "No application scheme found in $workspace." >&2
             exit 1
           fi
+          echo "Selected iOS application scheme: $scheme"
           echo "workspace=$workspace" >> "$GITHUB_OUTPUT"
           echo "scheme=$scheme" >> "$GITHUB_OUTPUT"
 
@@ -83,15 +93,17 @@ jobs:
             CODE_SIGN_IDENTITY='' \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGNING_ALLOWED=NO \
+            SKIP_INSTALL=NO \
             archive
 
       - name: Package app as IPA
         run: |
           set -euo pipefail
-          applications="$(find "$GITHUB_WORKSPACE" -type d -path '*/Products/Applications' -print -quit)"
-          if [[ -z "$applications" ]]; then
-            echo "No Products/Applications directory found in an xcarchive." >&2
-            find "$GITHUB_WORKSPACE" -maxdepth 8 \( -name '*.xcarchive' -o -name '*.app' \) -print >&2
+          archive_path="$GITHUB_WORKSPACE/build/HospiSales.xcarchive"
+          applications="$archive_path/Products/Applications"
+          if [[ ! -d "$applications" ]]; then
+            echo "Archive has no Products/Applications directory: $applications" >&2
+            find "$archive_path" -maxdepth 5 -print >&2
             exit 1
           fi
           app_path="$(find "$applications" -maxdepth 1 -name '*.app' -print -quit)"
@@ -99,6 +111,7 @@ jobs:
             echo "No .app bundle found in $applications." >&2
             exit 1
           fi
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app_path/Info.plist" >/dev/null
           mkdir -p Payload
           cp -R "$app_path" Payload/
           /usr/bin/zip -r app.ipa Payload
