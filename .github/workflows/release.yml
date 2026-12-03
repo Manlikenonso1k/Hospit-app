@@ -1,0 +1,186 @@
+name: Build and publish release assets
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing v-prefixed release tag to build and publish
+        required: true
+        default: v0.1.0
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Validate release tag
+        id: version
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Release tag must use vMAJOR.MINOR.PATCH (for example v0.1.0)." >&2
+            exit 1
+          fi
+          echo "tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: validate
+    runs-on: ubuntu-latest
+    env:
+      APP_VARIANT: production
+      APP_VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.tag }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts=false
+
+      - name: Generate Android project
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Build Android APK
+        run: |
+          set -euo pipefail
+          cd android
+          ./gradlew :app:assembleRelease
+
+      - name: Name release APK
+        run: |
+          set -euo pipefail
+          apk="$(find android/app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$apk"
+          cp "$apk" "Hospi-Sales-${{ needs.validate.outputs.tag }}-android.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: Hospi-Sales-${{ needs.validate.outputs.tag }}-android.apk
+          if-no-files-found: error
+
+  ios:
+    needs: validate
+    uses: ./.github/workflows/build-ios-ipa.yml
+    with:
+      app_version: ${{ needs.validate.outputs.version }}
+      source_ref: ${{ needs.validate.outputs.tag }}
+
+  desktop-macos:
+    needs: validate
+    runs-on: macos-latest
+    env:
+      APP_VARIANT: production
+      APP_VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.tag }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts=false
+
+      - name: Export Expo web app
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Build universal macOS DMG
+        run: npx electron-builder --mac dmg --universal --publish never
+
+      - name: Upload DMG artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: macos-dmg
+          path: release/*.dmg
+          if-no-files-found: error
+
+  desktop-windows:
+    needs: validate
+    runs-on: windows-latest
+    env:
+      APP_VARIANT: production
+      APP_VERSION: ${{ needs.validate.outputs.version }}
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.validate.outputs.tag }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Install dependencies
+        run: npm install --ignore-scripts=false
+
+      - name: Export Expo web app
+        run: npx expo export --platform web --output-dir dist
+
+      - name: Build Windows installer
+        run: npx electron-builder --win nsis --x64 --publish never
+
+      - name: Upload EXE artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: windows-exe
+          path: release/*.exe
+          if-no-files-found: error
+
+  publish-release:
+    needs: [validate, android, ios, desktop-macos, desktop-windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create or update GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ needs.validate.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh --repo "$GITHUB_REPOSITORY" release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh --repo "$GITHUB_REPOSITORY" release upload "$RELEASE_TAG" release-assets/* --clobber
+          else
+            gh --repo "$GITHUB_REPOSITORY" release create "$RELEASE_TAG" release-assets/* \
+              --title "$RELEASE_TAG" \
+              --generate-notes \
+              --verify-tag
+          fi

@@ -45,7 +45,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   // project identifier and does not affect the app's display name or package id.
   slug: 'nonso',
   scheme: 'hospisales',
-  version: '1.0.0',
+  version: process.env.APP_VERSION ?? '0.1.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
   userInterfaceStyle: 'light',

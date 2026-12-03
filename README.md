@@ -66,6 +66,19 @@ npm install --ignore-scripts
 npx expo start        # scan the QR with Expo Go
 ```
 
+## GitHub Releases
+
+Push a version tag such as `v0.1.0` to build and publish these files on the
+repository's GitHub Releases page:
+
+- Android APK
+- Unsigned iOS IPA (load it into Sideloadly to sign with your Apple ID)
+- Windows x64 installer (`.exe`)
+- Universal macOS disk image (`.dmg`)
+
+The EXE and DMG wrap the Expo web build in Electron. Desktop builds use the
+production API; native push notifications remain an Android/iOS feature.
+
 ## Type check
 
 ```bash
