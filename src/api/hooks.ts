@@ -382,13 +382,14 @@ export function useBookingDetail(kind: BookingKind | null, id: number | null) {
 }
 
 /** Rooms or spaces catalogue. Pass a window to get availability with it. */
-export function useInventory(kind: BookingKind, window?: { from: string; to: string }) {
+export function useInventory(kind: BookingKind, window?: { from: string; to: string }, enabled = true) {
   const path = kind === 'room' ? '/inventory/rooms' : '/inventory/spaces';
   const qs = window ? `?from=${window.from}&to=${window.to}` : '';
 
   return useQuery({
     queryKey: ['inventory', kind, window?.from ?? '', window?.to ?? ''],
     queryFn: () => apiFetch<{ data: InventoryUnit[] }>(`${path}${qs}`),
+    enabled,
     staleTime: 5 * 60_000,
   });
 }

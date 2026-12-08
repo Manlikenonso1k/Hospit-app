@@ -3,8 +3,9 @@ import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import { useBookingCalendar, useBookingDetail, useMe } from '@/api/hooks';
-import type { BookingEvent, BookingKind } from '@/api/types';
+import { useBookingCalendar, useBookingDetail, useInventory, useMe } from '@/api/hooks';
+import type { BookingEvent, BookingKind, InventoryUnit } from '@/api/types';
+import { BookingCalendar, bookingCalendarWindow, dateFromKey, dayKey, type CalendarMode } from '@/components/BookingCalendar';
 import { AppHeader } from '@/components/AppHeader';
 import { Button, Card, EmptyState, ErrorState, Loading, StatusPill } from '@/components/ui';
 import { colors, fonts } from '@/theme';
@@ -17,25 +18,6 @@ const TABS: { key: Tab; label: string }[] = [
   { key: 'rooms', label: 'Rooms' },
   { key: 'spaces', label: 'Spaces' },
 ];
-
-const DAY_MS = 86_400_000;
-
-function iso(date: Date): string {
-  return date.toISOString().slice(0, 10);
-}
-
-/** First and last day of the month `offset` months from now. */
-function monthWindow(offset: number): { from: string; to: string; label: string } {
-  const base = new Date();
-  const start = new Date(base.getFullYear(), base.getMonth() + offset, 1);
-  const end = new Date(base.getFullYear(), base.getMonth() + offset + 1, 0);
-
-  return {
-    from: iso(start),
-    to: iso(end),
-    label: start.toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
-  };
-}
 
 /**
  * Status colour, matching the website's calendar: a confirmed booking is green
@@ -62,10 +44,13 @@ function naira(amount: number): string {
 export default function BookingsScreen() {
   const me = useMe();
   const [tab, setTab] = useState<Tab>('all');
-  const [monthOffset, setMonthOffset] = useState(0);
+  const [mode, setMode] = useState<CalendarMode>('month');
+  const [focusDate, setFocusDate] = useState(() => new Date());
+  const [selectedDate, setSelectedDate] = useState(() => dayKey(new Date()));
   const [open, setOpen] = useState<{ kind: BookingKind; id: number } | null>(null);
 
-  const window = useMemo(() => monthWindow(monthOffset), [monthOffset]);
+  const window = useMemo(() => bookingCalendarWindow(focusDate, mode), [focusDate, mode]);
+  const inventoryWindow = useMemo(() => ({ from: selectedDate, to: selectedDate }), [selectedDate]);
 
   const calendar = useBookingCalendar({
     from: window.from,
@@ -74,21 +59,23 @@ export default function BookingsScreen() {
     enabled: !!me.data,
   });
 
+  const rooms = useInventory('room', inventoryWindow, !!me.data && tab !== 'spaces');
+  const spaces = useInventory('space', inventoryWindow, !!me.data && tab !== 'rooms');
   const detail = useBookingDetail(open?.kind ?? null, open?.id ?? null);
 
-  // Grouped by check-in day, which is how the web calendar reads.
   const byDay = useMemo(() => {
     const groups = new Map<string, BookingEvent[]>();
-
     for (const event of calendar.data?.data ?? []) {
-      const key = event.check_in ? event.check_in.slice(0, 10) : 'unknown';
-      const list = groups.get(key) ?? [];
+      if (!event.check_in) continue;
+      const start = event.check_in.slice(0, 10);
+      const end = event.check_out?.slice(0, 10) ?? null;
+      if (!(start === selectedDate || (start < selectedDate && (!end || end > selectedDate)) || end === selectedDate)) continue;
+      const list = groups.get(selectedDate) ?? [];
       list.push(event);
-      groups.set(key, list);
+      groups.set(selectedDate, list);
     }
-
     return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [calendar.data]);
+  }, [calendar.data, selectedDate]);
 
   if (!me.data) {
     return (
@@ -99,53 +86,41 @@ export default function BookingsScreen() {
   }
 
   const events = calendar.data?.data ?? [];
-  const confirmed = events.filter((e) => e.status === 'confirmed').length;
-  const pending = events.length - confirmed;
+  const inventory: InventoryUnit[] = [
+    ...(tab !== 'spaces' ? rooms.data?.data ?? [] : []),
+    ...(tab !== 'rooms' ? spaces.data?.data ?? [] : []),
+  ].filter((unit) => unit.is_available);
+  const inventoryLoading = (tab !== 'spaces' && rooms.isLoading) || (tab !== 'rooms' && spaces.isLoading);
+  const inventoryError = tab === 'rooms' ? rooms.error : tab === 'spaces' ? spaces.error : rooms.error || spaces.error;
+
+  const selectDate = (date: string) => {
+    setSelectedDate(date);
+    setFocusDate(dateFromKey(date));
+  };
+  const navigate = (direction: number) => {
+    let next: Date;
+    if (mode === 'month') {
+      const day = focusDate.getDate();
+      next = new Date(focusDate.getFullYear(), focusDate.getMonth() + direction + 1, 0);
+      next.setDate(Math.min(day, next.getDate()));
+    } else {
+      next = new Date(focusDate);
+      next.setDate(next.getDate() + direction * (mode === 'week' ? 7 : 1));
+    }
+    setFocusDate(next);
+    setSelectedDate(dayKey(next));
+  };
+  const today = () => {
+    const date = new Date();
+    setFocusDate(date);
+    setSelectedDate(dayKey(date));
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
       <SafeAreaView edges={['top']} style={{ backgroundColor: colors.surface }}>
         <AppHeader me={me.data} subtitle="Bookings" />
       </SafeAreaView>
-
-      {/* Month pager */}
-      <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 16,
-          paddingVertical: 12,
-          backgroundColor: colors.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}
-      >
-        <Pressable
-          onPress={() => setMonthOffset((o) => o - 1)}
-          hitSlop={12}
-          accessibilityLabel="Previous month"
-          style={{ padding: 8 }}
-        >
-          <MaterialIcons name="chevron-left" size={26} color={colors.navy} />
-        </Pressable>
-
-        <View style={{ alignItems: 'center' }}>
-          <Text style={{ fontFamily: fonts.bold, fontSize: 16, color: colors.ink }}>{window.label}</Text>
-          <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: colors.inkSecondary }}>
-            {confirmed} confirmed · {pending} pending
-          </Text>
-        </View>
-
-        <Pressable
-          onPress={() => setMonthOffset((o) => o + 1)}
-          hitSlop={12}
-          accessibilityLabel="Next month"
-          style={{ padding: 8 }}
-        >
-          <MaterialIcons name="chevron-right" size={26} color={colors.navy} />
-        </Pressable>
-      </View>
 
       {/* Rooms | Spaces tabs */}
       <View style={{ flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 8 }}>
@@ -187,6 +162,36 @@ export default function BookingsScreen() {
           <RefreshControl refreshing={calendar.isFetching && !calendar.isLoading} onRefresh={() => calendar.refetch()} />
         }
       >
+        <View style={{ marginBottom: 14 }}>
+          <Card>
+            <Text style={{ fontFamily: fonts.bold, fontSize: 14, color: colors.ink }}>
+              Available {tab === 'rooms' ? 'rooms' : tab === 'spaces' ? 'spaces' : 'rooms and spaces'}
+            </Text>
+            <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: colors.inkSecondary, marginTop: 3 }}>{selectedDate}</Text>
+            {inventoryLoading && <Loading label="Checking availability..." />}
+            {!!inventoryError && <ErrorState message={(inventoryError as Error).message || 'Could not load availability.'} onRetry={() => {
+              if (tab !== 'spaces') void rooms.refetch();
+              if (tab !== 'rooms') void spaces.refetch();
+            }} />}
+            {!inventoryLoading && !inventoryError && inventory.length === 0 && (
+              <Text style={{ fontFamily: fonts.regular, fontSize: 12, color: colors.inkSecondary, marginTop: 10 }}>
+                No rooms or spaces are available for this date.
+              </Text>
+            )}
+            {inventory.map((unit) => (
+              <View key={unit.type + '-' + unit.id} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 9, borderTopWidth: 1, borderTopColor: colors.border, marginTop: 8 }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ fontFamily: fonts.bold, fontSize: 13, color: colors.ink }}>{unit.name || 'Unnamed unit'}</Text>
+                  {!!unit.category && <Text style={{ fontFamily: fonts.regular, fontSize: 11, color: colors.inkSecondary, marginTop: 2 }}>{unit.category}</Text>}
+                </View>
+                <Text style={{ fontFamily: fonts.bold, fontSize: 12, color: colors.inkSecondary }}>{unit.price_label}</Text>
+              </View>
+            ))}
+          </Card>
+        </View>
+        <BookingCalendar focusDate={focusDate} selectedDate={selectedDate} mode={mode} events={events}
+          onSelectDate={selectDate} onNavigate={navigate} onToday={today} onModeChange={setMode} />
+        <View style={{ height: 16 }} />
         {calendar.isLoading && <Loading label="Loading bookings…" />}
 
         {calendar.isError && (
@@ -201,10 +206,10 @@ export default function BookingsScreen() {
           />
         )}
 
-        {!calendar.isLoading && !calendar.isError && events.length === 0 && (
+        {!calendar.isLoading && !calendar.isError && byDay.length === 0 && (
           <EmptyState
-            title="No bookings this month"
-            subtitle={`Nothing booked for ${window.label}. Use the arrows to check another month.`}
+            title="No bookings on this day"
+            subtitle={dateFromKey(selectedDate).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' })}
           />
         )}
 

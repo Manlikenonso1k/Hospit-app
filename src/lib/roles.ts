@@ -55,9 +55,6 @@ export function departmentLabel(dept: Department | string): string {
 export const BOOKING_VIEWER_ROLES = [
   'CEO',
   'Manager',
-  'Super Admin',
-  'Admin',
-  'Space Host',
   'Host',
 ] as const;
 
