@@ -57,10 +57,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: BUNDLE_ID_BY_VARIANT[VARIANT],
     ...(googleServicesFile ? { googleServicesFile } : {}),
     adaptiveIcon: {
-      backgroundColor: '#002F61',
+      backgroundColor: '#FFFFFF',
       foregroundImage: './assets/android-icon-foreground.png',
-      backgroundImage: './assets/android-icon-background.png',
-      monochromeImage: './assets/android-icon-monochrome.png',
     },
     predictiveBackGestureEnabled: false,
   },
@@ -75,9 +73,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     [
       'expo-splash-screen',
       {
-        image: './assets/splash-icon.png',
+        image: './assets/iceland-logo.png',
+        imageWidth: 250,
         resizeMode: 'contain',
-        backgroundColor: '#002F61',
+        backgroundColor: '#FFFFFF',
       },
     ],
     [

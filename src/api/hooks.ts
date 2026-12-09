@@ -22,10 +22,11 @@ export const POLL = {
   ceoDashboard: 60_000,
 } as const;
 
-export function useMe() {
+export function useMe(enabled = true) {
   return useQuery({
     queryKey: ['me'],
     queryFn: () => apiFetch<Me>('/me'),
+    enabled,
     staleTime: 5 * 60_000,
   });
 }

@@ -1,53 +1,79 @@
-import { useEffect } from 'react';
-import { Redirect } from 'expo-router';
-import { View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Animated, View } from 'react-native';
+import { router } from 'expo-router';
 import { useMe } from '@/api/hooks';
 import { useAuthStore } from '@/store/authStore';
-import { homeForRoles, HOME_ROUTE } from '@/lib/roles';
-import { Loading } from '@/components/ui';
-import { colors } from '@/theme/colors';
+import { HOME_ROUTE, homeForRoles } from '@/lib/roles';
+import IcelandSplash from '@/components/IcelandSplash';
 
-/**
- * Boot router. Waits for the secure-store token to hydrate, then:
- *  - no token        -> Welcome
- *  - token + /api/me -> the role's home (role comes from the server, never a pick)
- *  - token but /me 401 -> the client cleared it, so we fall back to Welcome
- */
 export default function Boot() {
   const hydrated = useAuthStore((s) => s.hydrated);
   const token = useAuthStore((s) => s.token);
-
-  const me = useMe();
+  const me = useMe(Boolean(token));
+  const [reduceMotion, setReduceMotion] = useState<boolean | null>(null);
+  const [animationFinished, setAnimationFinished] = useState(false);
+  const opacity = useRef(new Animated.Value(1)).current;
+  const redirectStarted = useRef(false);
+  const handleSplashComplete = useCallback(() => setAnimationFinished(true), []);
 
   useEffect(() => {
-    // no-op; presence keeps this a client component with the query mounted
+    let mounted = true;
+    const subscription = AccessibilityInfo.addEventListener('reduceMotionChanged', (enabled) => {
+      if (mounted) setReduceMotion(enabled);
+    });
+
+    AccessibilityInfo.isReduceMotionEnabled()
+      .then((enabled) => {
+        if (mounted) setReduceMotion(enabled);
+      })
+      .catch(() => {
+        if (mounted) setReduceMotion(false);
+      });
+
+    return () => {
+      mounted = false;
+      subscription.remove();
+    };
   }, []);
 
-  if (!hydrated) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <Loading />
-      </View>
-    );
-  }
+  useEffect(() => {
+    if (!token || !me.isError) return;
+    const interval = setInterval(() => {
+      void me.refetch();
+    }, 5000);
+    return () => clearInterval(interval);
+  }, [me.isError, me.refetch, token]);
 
-  if (!token) {
-    return <Redirect href="/welcome" />;
-  }
+  const appReady = hydrated && (!token || (!me.isLoading && Boolean(me.data)));
 
-  if (me.isLoading) {
-    return (
-      <View style={{ flex: 1, backgroundColor: colors.bg }}>
-        <Loading label="Signing you in…" />
-      </View>
-    );
-  }
+  useEffect(() => {
+    if (!animationFinished || !appReady || redirectStarted.current) return;
 
-  if (me.isError || !me.data) {
-    // 401 already cleared the token in the client; send them to Welcome.
-    return <Redirect href="/welcome" />;
-  }
+    const destination = !token
+      ? '/login'
+      : me.data
+        ? (HOME_ROUTE[homeForRoles(me.data.user.roles)] as never)
+        : null;
+    if (!destination) return;
+    redirectStarted.current = true;
 
-  const home = homeForRoles(me.data.user.roles);
-  return <Redirect href={HOME_ROUTE[home] as never} />;
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: 300,
+      useNativeDriver: true,
+    }).start(({ finished }) => {
+      if (finished) router.replace(destination);
+    });
+  }, [animationFinished, appReady, me.data, opacity, token]);
+
+  return (
+    <Animated.View
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+      style={{ flex: 1, backgroundColor: '#FFFFFF', opacity }}
+    >
+      <IcelandSplash reduceMotion={reduceMotion} onComplete={handleSplashComplete} />
+    </Animated.View>
+  );
 }

@@ -56,6 +56,8 @@ export const BOOKING_VIEWER_ROLES = [
   'CEO',
   'Manager',
   'Host',
+  'Super Admin',
+  'super_admin',
 ] as const;
 
 export function canViewBookings(roles: string[]): boolean {
