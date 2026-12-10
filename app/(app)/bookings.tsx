@@ -50,7 +50,11 @@ export default function BookingsScreen() {
   const [open, setOpen] = useState<{ kind: BookingKind; id: number } | null>(null);
 
   const window = useMemo(() => bookingCalendarWindow(focusDate, mode), [focusDate, mode]);
-  const inventoryWindow = useMemo(() => ({ from: selectedDate, to: selectedDate }), [selectedDate]);
+  const inventoryWindow = useMemo(() => {
+    const end = dateFromKey(selectedDate);
+    end.setDate(end.getDate() + 1);
+    return { from: selectedDate, to: dayKey(end) };
+  }, [selectedDate]);
 
   const calendar = useBookingCalendar({
     from: window.from,
