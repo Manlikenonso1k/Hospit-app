@@ -66,6 +66,16 @@ export default function BookingsScreen() {
   const rooms = useInventory('room', inventoryWindow, !!me.data && tab !== 'spaces');
   const spaces = useInventory('space', inventoryWindow, !!me.data && tab !== 'rooms');
   const detail = useBookingDetail(open?.kind ?? null, open?.id ?? null);
+  const refreshing =
+    (calendar.isFetching && !calendar.isLoading) ||
+    (rooms.isFetching && !rooms.isLoading) ||
+    (spaces.isFetching && !spaces.isLoading);
+
+  const refresh = () => {
+    void calendar.refetch();
+    if (tab !== 'spaces') void rooms.refetch();
+    if (tab !== 'rooms') void spaces.refetch();
+  };
 
   const byDay = useMemo(() => {
     const groups = new Map<string, BookingEvent[]>();
@@ -163,7 +173,7 @@ export default function BookingsScreen() {
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 40 }}
         refreshControl={
-          <RefreshControl refreshing={calendar.isFetching && !calendar.isLoading} onRefresh={() => calendar.refetch()} />
+          <RefreshControl refreshing={refreshing} onRefresh={refresh} />
         }
       >
         <View style={{ marginBottom: 14 }}>

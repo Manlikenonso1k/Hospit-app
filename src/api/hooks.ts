@@ -391,6 +391,12 @@ export function useInventory(kind: BookingKind, window?: { from: string; to: str
     queryKey: ['inventory', kind, window?.from ?? '', window?.to ?? ''],
     queryFn: () => apiFetch<{ data: InventoryUnit[] }>(`${path}${qs}`),
     enabled,
-    staleTime: 5 * 60_000,
+    // Confirmations can happen in the web admin while this app stays open.
+    // Keep the displayed availability fresh instead of serving a five-minute
+    // cached list, and recheck while the screen is active.
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
   });
 }

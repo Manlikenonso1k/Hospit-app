@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { AppState, Platform } from 'react-native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as SplashScreen from 'expo-splash-screen';
@@ -10,7 +11,7 @@ import {
   Inter_700Bold,
   Inter_800ExtraBold,
 } from '@expo-google-fonts/inter';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { focusManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ApiError } from '@/api/client';
@@ -58,6 +59,19 @@ export default function RootLayout() {
     hydrate();
     hydrateSettings();
   }, [hydrate, hydrateSettings]);
+
+  // React Query's window-focus event is not wired to React Native's app
+  // lifecycle by default. Refetch stale availability when staff return to the
+  // app after a space was confirmed in the web admin.
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+
+    const subscription = AppState.addEventListener('change', (state) => {
+      focusManager.setFocused(state === 'active');
+    });
+
+    return () => subscription.remove();
+  }, []);
 
   if (!fontsLoaded) return null;
 
