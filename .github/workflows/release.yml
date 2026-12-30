@@ -11,6 +11,13 @@ on:
         required: true
         default: v0.1.0
         type: string
+  # Lets release-from-version-file.yml run this same build after it tags.
+  workflow_call:
+    inputs:
+      tag:
+        description: Existing v-prefixed release tag to build and publish
+        required: true
+        type: string
 
 permissions:
   contents: read

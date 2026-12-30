@@ -1,0 +1,64 @@
+name: Tag and release from RELEASE_VERSION
+
+# Change RELEASE_VERSION on main (e.g. v0.1.4 -> v0.1.5) to cut a release:
+# this tags that commit and runs the normal release build, which publishes
+# the APK/IPA/desktop files as a NEW GitHub release. Earlier releases are
+# never touched, and installed apps keep working until they are updated.
+on:
+  push:
+    branches: [main]
+    paths: [RELEASE_VERSION]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-from-version-file
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      created: ${{ steps.tag.outputs.created }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Create the tag if it does not exist yet
+        id: tag
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="$(tr -d '[:space:]' < RELEASE_VERSION)"
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "RELEASE_VERSION must be vMAJOR.MINOR.PATCH (for example v0.1.4), got '$TAG'." >&2
+            exit 1
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null 2>&1; then
+            echo "Tag $TAG already exists; nothing to release. Bump RELEASE_VERSION for a new release."
+            echo "created=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git tag -a "$TAG" -m "Release $TAG"
+          git push origin "refs/tags/$TAG"
+          echo "created=true" >> "$GITHUB_OUTPUT"
+
+  # A tag pushed with the workflow token does not start other workflows, so
+  # the release build is called directly here (and never runs twice).
+  release:
+    needs: tag
+    if: needs.tag.outputs.created == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.tag.outputs.tag }}
