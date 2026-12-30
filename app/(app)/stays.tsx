@@ -4,7 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useInventory, useMe } from '@/api/hooks';
 import type { BookingKind, InventoryUnit } from '@/api/types';
 import { AppHeader } from '@/components/AppHeader';
-import { Card, EmptyState, ErrorState, Loading, StatusPill } from '@/components/ui';
+import { AvailabilitySheet } from '@/components/AvailabilitySheet';
+import { Button, Card, EmptyState, ErrorState, Loading, StatusPill } from '@/components/ui';
 import { colors, fonts } from '@/theme';
 
 const TABS: { key: BookingKind; label: string }[] = [
@@ -23,6 +24,7 @@ export default function StaysScreen() {
   const me = useMe();
   const [tab, setTab] = useState<BookingKind>('room');
   const inventory = useInventory(tab);
+  const [checking, setChecking] = useState<InventoryUnit | null>(null);
 
   if (!me.data) {
     return (
@@ -163,7 +165,7 @@ export default function StaysScreen() {
 
                   <StatusPill
                     colour={unit.is_available ? 'green' : 'grey'}
-                    label={unit.is_available ? 'Available' : 'Booked'}
+                    label={unit.is_available ? 'Free tonight' : 'Booked tonight'}
                   />
                 </View>
               </View>
@@ -186,10 +188,17 @@ export default function StaysScreen() {
                   ))}
                 </ScrollView>
               )}
+
+              {/* Being booked tonight never means booked every night: check any dates. */}
+              <View style={{ marginTop: 12 }}>
+                <Button label="Check availability" variant="secondary" onPress={() => setChecking(unit)} />
+              </View>
             </Card>
           </View>
         ))}
       </ScrollView>
+
+      <AvailabilitySheet unit={checking} onClose={() => setChecking(null)} />
     </View>
   );
 }

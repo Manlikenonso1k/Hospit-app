@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from './client';
 import type {
+  AvailabilityCheck,
   BookingCalendar,
   BookingDetail,
   BookingKind,
@@ -398,5 +399,20 @@ export function useInventory(kind: BookingKind, window?: { from: string; to: str
     refetchOnMount: 'always',
     refetchInterval: 30_000,
     refetchIntervalInBackground: false,
+  });
+}
+
+/**
+ * Same check the website's booking forms use: whether a room or space is free
+ * for the dates and, if not, the nearest free stays of the same length.
+ */
+export function useAvailabilityCheck(kind: BookingKind, id: number | null, checkIn: string, checkOut: string) {
+  const qs = new URLSearchParams({ type: kind, id: String(id ?? ''), check_in: checkIn, check_out: checkOut });
+
+  return useQuery({
+    queryKey: ['availability', kind, id, checkIn, checkOut],
+    queryFn: () => apiFetch<AvailabilityCheck>(`/availability?${qs.toString()}`),
+    enabled: id !== null && !!checkIn && checkOut > checkIn,
+    staleTime: 0,
   });
 }

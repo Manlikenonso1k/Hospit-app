@@ -1,113 +1,123 @@
-# Graph Report - Hospit-app  (2026-12-09)
+# Graph Report - hospit-app  (2026-12-30)
 
 ## Corpus Check
-- 51 files · ~45,070 words
+- 64 files · ~45,955 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: (none) 2)
 
 ## Summary
-- 582 nodes · 1445 edges · 33 communities (17 shown, 16 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 8 edges (avg confidence: 0.81)
+- 713 nodes · 1600 edges · 35 communities (24 shown, 11 thin omitted)
+- Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS · INFERRED: 8 edges (avg confidence: 0.81)
 - Token cost: 0 input · 0 output
 
+## Graph Freshness
+- Built from commit: `c1f890b5`
+- Run `git rev-parse HEAD` and compare to check if the graph is stale.
+- Run `graphify update .` after code changes (no API cost).
+
 ## Community Hubs (Navigation)
-- react-native
-- myorders.tsx
-- @hookform/resolvers
+- roles.ts
+- bookings.tsx
+- package.json
 - hooks.ts
 - board.tsx
-- order.tsx
+- revenue.tsx
 - steps
-- @expo-google-fonts/inter
-- OrderTicketCard.tsx
+- myorders.tsx
+- Hospi Sales — Features
 - dependencies
 - with
 - build
-- expo-image-picker
+- ceo/DESIGN.md
 - main.cjs
 - tsconfig.json
-- package.json
+- devDependencies
 - scripts
-- expo-linking
-- expo-notifications
-- @expo/metro-runtime@~57.0.16
-- account.tsx
-- expo-splash-screen
-- react-hook-form
+- manager/DESIGN.md
+- order/DESIGN.md
+- Hospi Sales — Project State (context cache)
+- app/_layout.tsx
+- Android Push (FCM) Setup — Hospi Sales
+- Hospit-app calendar progress
 - expo-web-browser@~57.0.3
-- app.config.ts
+- getPlayer
 - expo-secure-store
-- react-native-reanimated@~4.5.1
-- react-native-worklets@~0.10.1
-- zod
+- SettingsState
+- AGENTS.md
+- BOOKING_CALENDAR_PROMPT.md
+- expo-haptics
+- @tanstack/react-query
 - zustand
 - react-native-screens@~4.26.0
-- react-native-web@^0.21.3
 
 ## God Nodes (most connected - your core abstractions)
-1. `apiFetch()` - 38 edges
-2. `react-native` - 31 edges
+1. `apiFetch()` - 39 edges
+2. `react-native` - 33 edges
 3. `useMe()` - 30 edges
 4. `departmentLabel()` - 30 edges
-5. `Loading()` - 25 edges
-6. `react` - 25 edges
-7. `BoardScreen()` - 24 edges
-8. `Button()` - 23 edges
-9. `BookingsScreen()` - 22 edges
+5. `Button()` - 27 edges
+6. `react` - 26 edges
+7. `Loading()` - 25 edges
+8. `BoardScreen()` - 24 edges
+9. `BookingsScreen()` - 23 edges
 10. `KitchenScreen()` - 21 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Boot()` --calls--> `useMe()`  [EXTRACTED]
-  app/index.tsx → src/api/hooks.ts
 - `AppLayout()` --calls--> `useMe()`  [EXTRACTED]
   app/(app)/_layout.tsx → src/api/hooks.ts
 - `AppLayout()` --calls--> `Loading()`  [EXTRACTED]
   app/(app)/_layout.tsx → src/components/ui.tsx
-- `Login()` --calls--> `Button()`  [EXTRACTED]
-  app/login.tsx → src/components/ui.tsx
-- `BookingsScreen()` --calls--> `Card()`  [EXTRACTED]
-  app/(app)/bookings.tsx → src/components/ui.tsx
+- `DepartmentsCard()` --calls--> `departmentLabel()`  [EXTRACTED]
+  app/(app)/account.tsx → src/lib/roles.ts
+- `NotificationsCard()` --calls--> `useSettingsStore`  [EXTRACTED]
+  app/(app)/account.tsx → src/store/settingsStore.ts
+- `BoardScreen()` --calls--> `useMe()`  [EXTRACTED]
+  app/(app)/board.tsx → src/api/hooks.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (33 total, 16 thin omitted)
+## Communities (35 total, 11 thin omitted)
 
-### Community 0 - "react-native"
-Cohesion: 0.06
-Nodes (37): AppLayout(), ICONS, LABELS, TabName, TABS_BY_HOME, Boot(), Field(), Form (+29 more)
+### Community 0 - "roles.ts"
+Cohesion: 0.05
+Nodes (40): AppLayout(), ICONS, LABELS, TabName, TABS_BY_HOME, Boot(), Field(), Login() (+32 more)
 
-### Community 1 - "myorders.tsx"
-Cohesion: 0.08
-Nodes (63): BookingsScreen(), navigate(), selectDate(), today(), colourFor(), formatRange(), naira(), Tab (+55 more)
+### Community 1 - "bookings.tsx"
+Cohesion: 0.09
+Nodes (50): AccountScreen(), DepartmentsCard(), LinkRow(), NotificationsCard(), Row(), styles, ToggleRow(), BookingsScreen() (+42 more)
 
-### Community 2 - "@hookform/resolvers"
-Cohesion: 0.33
-Nodes (4): @hookform/resolvers@^3.10.0, react-dom@^19.2.3, @hookform/resolvers, react-dom
+### Community 2 - "package.json"
+Cohesion: 0.11
+Nodes (18): expo-constants@~57.0.20, expo-device@~57.0.2, expo-linking@~57.0.11, react-dom@^19.2.3, react-native-reanimated@~4.5.1, react-native-worklets@~0.10.1, zod@^3.24.1, main (+10 more)
 
 ### Community 3 - "hooks.ts"
-Cohesion: 0.07
-Nodes (55): KitchenScreen(), NewOrderPopup(), NudgeBanner(), NudgePopup(), orderLocation(), QueueItem(), ShiftBar(), styles (+47 more)
+Cohesion: 0.05
+Nodes (70): KitchenScreen(), NewOrderPopup(), NudgeBanner(), NudgePopup(), orderLocation(), QueueItem(), ShiftBar(), styles (+62 more)
 
 ### Community 4 - "board.tsx"
-Cohesion: 0.09
-Nodes (32): BoardScreen(), Filter, FilterPills(), isDone(), isOverdue(), isPending(), RedBanner(), SkeletonList() (+24 more)
+Cohesion: 0.07
+Nodes (44): BoardScreen(), Filter, FilterPills(), isDone(), isOverdue(), isPending(), RedBanner(), SkeletonList() (+36 more)
 
-### Community 5 - "order.tsx"
-Cohesion: 0.09
-Nodes (29): CartItem, Category, DestinationBanner(), DestinationModal(), MealCard(), NoteModal(), OrderScreen(), Step() (+21 more)
+### Community 5 - "revenue.tsx"
+Cohesion: 0.12
+Nodes (21): DelayList(), DepartmentCard(), DEPT_ACCENTS, DEPT_ICON, PERIODS, RevenueScreen(), RevenueSkeleton(), styles (+13 more)
 
 ### Community 6 - "steps"
 Cohesion: 0.05
 Nodes (38): default, description, required, type, env, runs-on, steps, APP_VARIANT (+30 more)
 
-### Community 8 - "OrderTicketCard.tsx"
-Cohesion: 0.14
-Nodes (21): useExpediteOrder(), useNudgeOrder(), OrderItem, ActionRow(), DeptBadge(), EDGE, ExpediteButton(), ItemsBox() (+13 more)
+### Community 7 - "myorders.tsx"
+Cohesion: 0.07
+Nodes (42): orderLocation(), ReadyPopup(), STATUS_RANK, styles, Field(), StaffForm(), styles, styles (+34 more)
+
+### Community 8 - "Hospi Sales — Features"
+Cohesion: 0.06
+Nodes (28): Alerts & notifications, For chefs, For managers, For owners (CEO), For waiters, Hospi Sales — Features, Kill meal delays — the core, Platform & trust (+20 more)
 
 ### Community 9 - "dependencies"
-Cohesion: 0.10
-Nodes (21): dependencies, expo-constants@~57.0.20, expo-device@~57.0.2, expo-haptics@~57.0.3, expo-status-bar@~57.0.1, expo-system-ui@~57.0.4, @expo/vector-icons@^15.1.1, react@19.2.3 (+13 more)
+Cohesion: 0.09
+Nodes (22): dependencies, expo-image-picker@~57.0.20, @expo/metro-runtime@~57.0.16, expo-notifications@~57.0.21, expo-router@~57.0.24, expo-system-ui@~57.0.4, @expo/vector-icons@^15.1.1, @hookform/resolvers@^3.10.0 (+14 more)
 
 ### Community 10 - "with"
 Cohesion: 0.05
@@ -117,49 +127,73 @@ Nodes (54): env, needs, runs-on, steps, env, needs, runs-on, steps (+46 more)
 Cohesion: 0.08
 Nodes (25): build, appId, directories, files, mac, nsis, productName, win (+17 more)
 
+### Community 12 - "ceo/DESIGN.md"
+Cohesion: 0.12
+Nodes (16): 1. White-Label Header, 2. Order Ticket Card (Core Workhorse), 3. Action Buttons, 4. Status Chips & Badges, 5. Quantity Steppers & Inputs, 6. Quick Action Bottom Bar, Brand & Style, Colors (+8 more)
+
 ### Community 13 - "main.cjs"
-Cohesion: 0.07
-Nodes (23): { app, BrowserWindow, shell }, createWebServer(), fs, http, mimeTypes, openApp(), path, webRoot (+15 more)
+Cohesion: 0.06
+Nodes (29): API_BASE_URL_BY_VARIANT, BUNDLE_ID_BY_VARIANT, NAME_BY_VARIANT, Variant, { app, BrowserWindow, shell }, createWebServer(), fs, http (+21 more)
 
 ### Community 14 - "tsconfig.json"
 Cohesion: 0.25
 Nodes (7): expo/tsconfig.base, compilerOptions, paths, strict, exclude, extends, include
 
-### Community 15 - "package.json"
-Cohesion: 0.17
-Nodes (15): devDependencies, babel-preset-expo@~57.0.13, electron@45.6.0, electron-builder@26.18.0, @types/react@~19.2.2, typescript@~6.0.3, electron, main (+7 more)
+### Community 15 - "devDependencies"
+Cohesion: 0.18
+Nodes (11): devDependencies, babel-preset-expo@~57.0.13, electron@45.6.0, electron-builder@26.18.0, @types/react@~19.2.2, typescript@~6.0.3, electron, babel-preset-expo (+3 more)
 
 ### Community 16 - "scripts"
 Cohesion: 0.40
 Nodes (5): scripts, android, ios, lint, start
 
-### Community 20 - "account.tsx"
-Cohesion: 0.08
-Nodes (27): AccountScreen(), DepartmentsCard(), LinkRow(), NotificationsCard(), Row(), styles, ToggleRow(), RootLayout() (+19 more)
+### Community 17 - "manager/DESIGN.md"
+Cohesion: 0.12
+Nodes (16): 1. White-Label Header, 2. Order Ticket Card (Core Workhorse), 3. Action Buttons, 4. Status Chips & Badges, 5. Quantity Steppers & Inputs, 6. Quick Action Bottom Bar, Brand & Style, Colors (+8 more)
 
-### Community 24 - "app.config.ts"
-Cohesion: 0.29
-Nodes (6): API_BASE_URL_BY_VARIANT, BUNDLE_ID_BY_VARIANT, NAME_BY_VARIANT, Variant, expo@~57.0.26, expo
+### Community 18 - "order/DESIGN.md"
+Cohesion: 0.12
+Nodes (16): 1. White-Label Header, 2. Order Ticket Card (Core Workhorse), 3. Action Buttons, 4. Status Chips & Badges, 5. Quantity Steppers & Inputs, 6. Quick Action Bottom Bar, Brand & Style, Colors (+8 more)
+
+### Community 19 - "Hospi Sales — Project State (context cache)"
+Cohesion: 0.18
+Nodes (10): API surface (additive, in `routes/api.php`), Gotchas, Hospi Sales — Project State (context cache), Key app files, Non-negotiables (keep these true), Remaining work, Repos (two, side by side), Run locally (+2 more)
+
+### Community 20 - "app/_layout.tsx"
+Cohesion: 0.15
+Nodes (12): RootLayout(), @expo-google-fonts/inter@^0.4.2, expo-splash-screen@~57.0.9, expo-status-bar@~57.0.1, react-native-gesture-handler@~2.32.0, @expo-google-fonts/inter, expo-splash-screen, expo-status-bar (+4 more)
+
+### Community 21 - "Android Push (FCM) Setup — Hospi Sales"
+Cohesion: 0.25
+Nodes (7): 1. Create a Firebase project (your Google account), 2. Add the Android app + download google-services.json, 3. Get the FCM V1 service-account key (the secret), 4. Upload the service-account key to EAS, 5. Rebuild and test, Android Push (FCM) Setup — Hospi Sales, Checklist
+
+### Community 22 - "Hospit-app calendar progress"
+Cohesion: 0.33
+Nodes (5): Delivered, Handoff, Hospit-app calendar progress, Local validation limits, Release
+
+### Community 24 - "getPlayer"
+Cohesion: 0.50
+Nodes (3): expo-audio@~57.0.5, expo-audio, getPlayer()
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `expo/tsconfig.base`
-  These have ≤1 connection - possible missing edges. (Counts symbols only; 199 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 294 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **11 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `expo` connect `app.config.ts` to `package.json`?**
-  _High betweenness centrality (0.222) - this node is a cross-community bridge._
+- **Why does `expo` connect `main.cjs` to `package.json`?**
+  _High betweenness centrality (0.154) - this node is a cross-community bridge._
 - **What connects `expo/tsconfig.base` to the rest of the system?**
-  _1 weakly-connected nodes found - possible missing edges._
-- **Should `react-native` be split into smaller, more focused modules?**
-  _Cohesion score 0.0632996632996633 - nodes in this community are weakly interconnected._
+  _1 weakly-connected nodes found - possible documentation gaps or missing edges._
+- **Should `roles.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.05451127819548872 - nodes in this community are weakly interconnected._
 - **Why does `jobs` connect `with` to `main.cjs`?**
-  _High betweenness centrality (0.139) - this node is a cross-community bridge._
-- **Should `myorders.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.07964912280701754 - nodes in this community are weakly interconnected._
-- **Why does `react-native` connect `react-native` to `myorders.tsx`, `hooks.ts`, `board.tsx`, `order.tsx`, `OrderTicketCard.tsx`, `dependencies`, `package.json`, `account.tsx`?**
-  _High betweenness centrality (0.112) - this node is a cross-community bridge._
-- **Should `hooks.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.07132867132867132 - nodes in this community are weakly interconnected._
+  _High betweenness centrality (0.097) - this node is a cross-community bridge._
+- **Should `bookings.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.09322033898305085 - nodes in this community are weakly interconnected._
+- **Why does `react-native` connect `myorders.tsx` to `roles.ts`, `bookings.tsx`, `package.json`, `hooks.ts`, `board.tsx`, `revenue.tsx`, `dependencies`, `app/_layout.tsx`?**
+  _High betweenness centrality (0.084) - this node is a cross-community bridge._
+- **Should `package.json` be split into smaller, more focused modules?**
+  _Cohesion score 0.10526315789473684 - nodes in this community are weakly interconnected._

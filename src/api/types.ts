@@ -194,3 +194,9 @@ export type InventoryUnit = {
   gallery_urls: string[];
   is_available: boolean;
 };
+
+/** GET /api/availability — are these dates free, and if not which nearby ones are. */
+export type AvailabilityCheck = {
+  available: boolean;
+  suggestions: { check_in: string; check_out: string }[];
+};
