@@ -2,6 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { apiFetch } from './client';
 import type {
   AvailabilityCheck,
+  RecentPayment,
   BookingCalendar,
   BookingDetail,
   BookingKind,
@@ -414,5 +415,20 @@ export function useAvailabilityCheck(kind: BookingKind, id: number | null, check
     queryFn: () => apiFetch<AvailabilityCheck>(`/availability?${qs.toString()}`),
     enabled: id !== null && !!checkIn && checkOut > checkIn,
     staleTime: 0,
+  });
+}
+
+/** Paid online bookings, newest first — the admin's "Recent payments" list. */
+export function useRecentPayments(search: string, enabled = true) {
+  const qs = new URLSearchParams({ limit: '50', ...(search.trim() ? { search: search.trim() } : {}) });
+
+  return useQuery({
+    queryKey: ['recent-payments', search.trim()],
+    queryFn: () => apiFetch<{ data: RecentPayment[]; last_24h: number }>(`/payments/recent?${qs.toString()}`),
+    enabled,
+    staleTime: 0,
+    refetchInterval: 30_000,
+    refetchIntervalInBackground: false,
+    placeholderData: keepPreviousData,
   });
 }

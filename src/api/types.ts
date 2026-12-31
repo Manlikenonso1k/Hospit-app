@@ -200,3 +200,22 @@ export type AvailabilityCheck = {
   available: boolean;
   suggestions: { check_in: string; check_out: string }[];
 };
+
+/** GET /api/payments/recent — paid online bookings, newest payment first. */
+export type RecentPayment = {
+  id: number;
+  type: BookingKind;
+  unit: string | null;
+  guest_name: string | null;
+  guest_phone: string | null;
+  guest_email: string | null;
+  check_in: string | null;
+  check_out: string | null;
+  amount: number;
+  provider: string;
+  payment_reference: string | null;
+  provider_reference: string | null;
+  payment_status: 'paid' | 'amount_mismatch' | string;
+  status: string;
+  paid_at: string | null;
+};

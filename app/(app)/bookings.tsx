@@ -3,20 +3,23 @@ import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import { useBookingCalendar, useBookingDetail, useInventory, useMe } from '@/api/hooks';
+import { useBookingCalendar, useBookingDetail, useInventory, useMe, useRecentPayments } from '@/api/hooks';
 import type { BookingEvent, BookingKind, InventoryUnit } from '@/api/types';
 import { BookingCalendar, bookingCalendarWindow, dateFromKey, dayKey, type CalendarMode } from '@/components/BookingCalendar';
 import { AppHeader } from '@/components/AppHeader';
+import { RecentPaymentsPanel } from '@/components/RecentPaymentsPanel';
 import { Button, Card, EmptyState, ErrorState, Loading, StatusPill } from '@/components/ui';
 import { colors, fonts } from '@/theme';
 import type { StatusColour } from '@/theme';
 
-type Tab = 'all' | 'rooms' | 'spaces';
+type Tab = 'all' | 'rooms' | 'spaces' | 'payments';
 
 const TABS: { key: Tab; label: string }[] = [
   { key: 'all', label: 'All' },
   { key: 'rooms', label: 'Rooms' },
   { key: 'spaces', label: 'Spaces' },
+  // Paid online bookings, newest first (same list as the admin).
+  { key: 'payments', label: 'Payments' },
 ];
 
 /**
@@ -44,6 +47,8 @@ function naira(amount: number): string {
 export default function BookingsScreen() {
   const me = useMe();
   const [tab, setTab] = useState<Tab>('all');
+  // Feeds the count on the Payments tab; the panel itself refetches its own list.
+  const paymentsCount = useRecentPayments('').data?.last_24h ?? 0;
   const [mode, setMode] = useState<CalendarMode>('month');
   const [focusDate, setFocusDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => dayKey(new Date()));
@@ -59,12 +64,13 @@ export default function BookingsScreen() {
   const calendar = useBookingCalendar({
     from: window.from,
     to: window.to,
-    type: tab,
-    enabled: !!me.data,
+    type: tab === 'payments' ? 'all' : tab,
+    // The calendar and availability are hidden on the Payments tab: don't fetch them.
+    enabled: !!me.data && tab !== 'payments',
   });
 
-  const rooms = useInventory('room', inventoryWindow, !!me.data && tab !== 'spaces');
-  const spaces = useInventory('space', inventoryWindow, !!me.data && tab !== 'rooms');
+  const rooms = useInventory('room', inventoryWindow, !!me.data && tab !== 'spaces' && tab !== 'payments');
+  const spaces = useInventory('space', inventoryWindow, !!me.data && tab !== 'rooms' && tab !== 'payments');
   const detail = useBookingDetail(open?.kind ?? null, open?.id ?? null);
   const refreshing =
     (calendar.isFetching && !calendar.isLoading) ||
@@ -136,8 +142,8 @@ export default function BookingsScreen() {
         <AppHeader me={me.data} subtitle="Bookings" />
       </SafeAreaView>
 
-      {/* Rooms | Spaces tabs */}
-      <View style={{ flexDirection: 'row', gap: 8, padding: 16, paddingBottom: 8 }}>
+      {/* All | Rooms | Spaces | Payments */}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0 }} contentContainerStyle={{ flexDirection: 'row', alignItems: 'center', gap: 8, padding: 16, paddingBottom: 8 }}>
         {TABS.map(({ key, label }) => {
           const active = tab === key;
           return (
@@ -164,12 +170,14 @@ export default function BookingsScreen() {
                 }}
               >
                 {label}
+                {key === 'payments' && paymentsCount > 0 ? ` · ${paymentsCount}` : ''}
               </Text>
             </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
 
+      {tab === 'payments' ? <RecentPaymentsPanel /> : (
       <ScrollView
         contentContainerStyle={{ padding: 16, paddingTop: 8, paddingBottom: 40 }}
         refreshControl={
@@ -280,6 +288,7 @@ export default function BookingsScreen() {
           </View>
         ))}
       </ScrollView>
+      )}
 
       {/* Detail sheet */}
       <Modal visible={!!open} animationType="slide" transparent onRequestClose={() => setOpen(null)}>
