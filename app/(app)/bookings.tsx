@@ -3,7 +3,7 @@ import { Modal, Pressable, RefreshControl, ScrollView, Text, View } from 'react-
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { MaterialIcons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import { useBookingCalendar, useBookingDetail, useInventory, useMe, useRecentPayments } from '@/api/hooks';
+import { useBookingCalendar, useBookingDetail, useInventory, useMe } from '@/api/hooks';
 import type { BookingEvent, BookingKind, InventoryUnit } from '@/api/types';
 import { BookingCalendar, bookingCalendarWindow, dateFromKey, dayKey, type CalendarMode } from '@/components/BookingCalendar';
 import { AppHeader } from '@/components/AppHeader';
@@ -47,8 +47,6 @@ function naira(amount: number): string {
 export default function BookingsScreen() {
   const me = useMe();
   const [tab, setTab] = useState<Tab>('all');
-  // Feeds the count on the Payments tab; the panel itself refetches its own list.
-  const paymentsCount = useRecentPayments('').data?.last_24h ?? 0;
   const [mode, setMode] = useState<CalendarMode>('month');
   const [focusDate, setFocusDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => dayKey(new Date()));
@@ -170,7 +168,6 @@ export default function BookingsScreen() {
                 }}
               >
                 {label}
-                {key === 'payments' && paymentsCount > 0 ? ` · ${paymentsCount}` : ''}
               </Text>
             </Pressable>
           );
